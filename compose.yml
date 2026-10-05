@@ -1,6 +1,8 @@
 networks:
   gitea:
     external: false
+  gitea-ci:
+    name: gitea-ci
 
 volumes:
   gitea-data:
@@ -15,6 +17,9 @@ volumes:
   gitea-runner:
     driver: local
     name: gitea-runner
+  gitea-runner-cache:
+    driver: local
+    name: gitea-runner-cache
   gitea-proxy:
     driver: local
     name: gitea-proxy
@@ -33,13 +38,52 @@ services:
         fi
       '
 
+  backup:
+    image: alpine:3.23.5
+    profiles: ["backup"]
+    volumes:
+      - gitea-data:/snapshot/data:ro
+      - gitea-config:/snapshot/config:ro
+      - gitea-sql:/snapshot/mysql:ro
+      - ./backup:/backup
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        : "$${BACKUP_VERSION:?Missing Gitea version}"
+        : "$${BACKUP_DATE:?Missing archive date}"
+        : "$${GITEA_IMAGE:?Missing Gitea image}"
+        : "$${MYSQL_IMAGE:?Missing MySQL image}"
+
+        filename="/backup/gitea-$${BACKUP_VERSION}-$${BACKUP_DATE}.tar.gz"
+        test ! -e "$$filename"
+        test ! -e "$$filename.part"
+
+        trap 'rm -r "$$filename.part"' EXIT
+
+        printf '%s\n' \
+          "gitea_version=$${BACKUP_VERSION}" \
+          "archive_started_at=$${BACKUP_DATE}" \
+          "gitea_image=$${GITEA_IMAGE}" \
+          "mysql_image=$${MYSQL_IMAGE}" \
+          "backup_method=offline-volume-archive" \
+          > /snapshot/metadata.txt
+
+        tar czf "$$filename.part" \
+          -C /snapshot metadata.txt data config mysql
+
+        mv "$$filename.part" "$$filename"
+        echo "Created $$filename"
+
   server:
-    image: docker.gitea.com/gitea:1.26.1
+    # image: docker.gitea.com/gitea:1.26.1
+    image: docker.gitea.com/gitea:28.0.0
     container_name: gitea
     environment:
       - USER_UID=1000
       - USER_GID=1000
       - GITEA__server__START_SSH_SERVER=false
+      # - GITEA__server__SSH_DOMAIN=192.168.0.119
+      # - GITEA__server__SSH_PORT=3020
       - GITEA__mailer__ENABLED=false
       - GITEA__database__DB_TYPE=mysql
       - GITEA__database__HOST=db:3306
@@ -83,51 +127,36 @@ services:
       - MYSQL_DATABASE=${DB__NAME}
     networks:
       - gitea
+      - gitea-ci
     volumes:
       - gitea-sql:/var/lib/mysql
 
   runner:
-    image: gitea/act_runner
+    image: docker.io/gitea/runner:3
     container_name: gitea-runner
     restart: always
+    privileged: true
     depends_on:
       server:
         condition: service_healthy
         restart: true
     volumes:
       - gitea-runner:/data
+      - gitea-runner-cache:/data/cache
       - ./config/act_runner.yaml:/data/config.yaml
       - /var/run/docker.sock:/var/run/docker.sock
     networks:
       - gitea
+      - gitea-ci
     environment:
       - CONFIG_FILE=/data/config.yaml
-      - GITEA_INSTANCE_URL=http://server:3000
+      - GITEA_INSTANCE_URL=${GITEA_RUNNER__INSTANCE_URL}
       - GITEA_RUNNER_REGISTRATION_TOKEN=${GITEA_RUNNER__REGISTRATION_TOKEN}
-      - GITEA_RUNNER_NAME=ubuntu
-      - GITEA_RUNNER_EPHEMERAL=1
-
-  caddy:
-    image: caddy
-    container_name: caddy-proxy
-    restart: unless-stopped
-    ports:
-      - "80:80"
-      - "443:443"
-    depends_on:
-      - server
-    volumes:
-      - ./config/GiteaProxy-Caddyfile:/etc/caddy/Caddyfile
-      - gitea-proxy:/data
-      - gitea-proxy:/config
-    networks:
-      - gitea
-    environment:
-      - CADDY_DOMAIN=${CADDY_DOMAIN}
+      - GITEA_RUNNER_NAME=Mochurner
 
   tunnel:
     image: cloudflare/cloudflared:latest
-    container_name: gitea_cf_tunnel
+    container_name: gitea-cf-tunnel
     command: tunnel run
     restart: unless-stopped
     depends_on:
