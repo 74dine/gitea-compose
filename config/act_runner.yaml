@@ -1,8 +1,18 @@
-container:
-  network: gittea_gitea
-
 runner:
+  capacity: 4
   labels:
-    - "ubuntu-latest:docker://docker.gitea.com/runner-images:ubuntu-latest-full"
+    - "ubuntu-latest:docker://docker.gitea.com/runner-images:ubuntu-24.04-full"
     - "ubuntu-24.04:docker://docker.gitea.com/runner-images:ubuntu-24.04-full"
-    - "ubuntu-22.04:docker://docker.gitea.com/runner-images:ubuntu-22.04-full"
+    - "flutter-linux-3.47.2:docker://flutter-linux:3.47.2"
+
+container:
+  network: gitea-ci
+  force_pull: false
+  options: --group-add 957
+
+cache:
+  enabled: true
+  dir: /data/cache
+  host: gitea-runner
+  port: 10067
+  v2: true
