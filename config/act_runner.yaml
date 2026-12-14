@@ -8,7 +8,7 @@ runner:
 container:
   network: gitea-ci
   force_pull: false
-  options: --group-add 957
+  options: --group-add 957 --cgroup-parent=gitea-ci.slice
 
 cache:
   enabled: true

@@ -1,0 +1,6 @@
+[Unit]
+Description=Shared CPU budget for Gitea Actions job containers
+
+[Slice]
+# 60% of a 24-core host (100% = one core)
+CPUQuota=1440%
