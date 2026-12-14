@@ -173,15 +173,33 @@ services:
         aliases:
           - ${GITEA_DOMAIN}
 
+  anubis:
+    image: ghcr.io/techarohq/anubis:v1.28.2
+    container_name: gitea-anubis
+    restart: always
+    depends_on:
+      server:
+        condition: service_healthy
+        restart: true
+    environment:
+      - BIND=:8923
+      - TARGET=http://gitea:3000
+      - POLICY_FNAME=/data/cfg/botPolicy.yaml
+      - CUSTOM_REAL_IP_HEADER=CF-Connecting-IP
+      - ED25519_PRIVATE_KEY_HEX=${ANUBIS__ED25519_PRIVATE_KEY_HEX}
+    volumes:
+      - ./config/anubis:/data/cfg:ro
+    networks:
+      - gitea
+
   tunnel:
     image: cloudflare/cloudflared:latest
     container_name: gitea-cf-tunnel
     command: tunnel run
     restart: unless-stopped
     depends_on:
-      server:
-        condition: service_healthy
-        restart: true
+      anubis:
+        condition: service_started
     environment:
       - TUNNEL_TOKEN=${CF__TUNNEL_TOKEN}
     networks:

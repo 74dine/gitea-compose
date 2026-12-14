@@ -1,0 +1,14 @@
+# Copy to bypass.yaml (gitignored) and replace the tokens with long random values,
+# e.g. `openssl rand -hex 32`. Requests matching either rule skip Anubis entirely.
+#
+#   curl -H 'X-Anubis-Bypass: <header-token>' https://git.example/...
+#   curl -A 'MyTool/1.0 (+bypass:<ua-token>)' https://git.example/...
+
+- name: own-apps-bypass-header
+  headers_regex:
+    X-Anubis-Bypass: ^CHANGE_ME_HEADER_TOKEN$
+  action: ALLOW
+
+- name: own-apps-bypass-user-agent
+  user_agent_regex: bypass:CHANGE_ME_UA_TOKEN
+  action: ALLOW
