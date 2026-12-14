@@ -127,7 +127,6 @@ services:
       - MYSQL_DATABASE=${DB__NAME}
     networks:
       - gitea
-      - gitea-ci
     volumes:
       - gitea-sql:/var/lib/mysql
 
