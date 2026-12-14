@@ -1,4 +1,6 @@
-{$CADDY_DOMAIN} {
+{$GITEA_DOMAIN} {
+    tls {
+        dns cloudflare {env.CF_API_TOKEN}
+    }
     reverse_proxy gitea:3000
-    tls internal
 }
