@@ -1,8 +1,8 @@
 runner:
   capacity: 4
   labels:
-    - "ubuntu-latest:docker://docker.gitea.com/runner-images:ubuntu-24.04-full"
-    - "ubuntu-24.04:docker://docker.gitea.com/runner-images:ubuntu-24.04-full"
+    - "ubuntu-latest:docker://docker.gitea.com/runner-images:ubuntu-24.04"
+    - "ubuntu-24.04:docker://docker.gitea.com/runner-images:ubuntu-24.04"
     - "flutter-linux-3.47.2:docker://flutter-linux:3.47.2"
 
 container:
